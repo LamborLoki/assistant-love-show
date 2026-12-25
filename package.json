@@ -1,0 +1,17 @@
+{
+  "name": "gebo-assistant-love",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy",
+    "types": "npx wrangler types",
+    "test": "node --test tests/app.test.mjs",
+    "db:migrate:local": "npx wrangler d1 migrations apply gebo-love-db --local",
+    "db:migrate:remote": "npx wrangler d1 migrations apply gebo-love-db --remote"
+  },
+  "devDependencies": {
+    "wrangler": "4.151.0"
+  }
+}
