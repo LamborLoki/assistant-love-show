@@ -107,6 +107,7 @@ test('1. /llms.txt + 自訂頭像（未設不捏臉 / 自畫 SVG 清洗 / 主人
   const sitemapXml = await sitemapResp.text();
   assert.match(sitemapXml, /https:\/\/love\.gebolab\.com\/p\/muse-boba/);
   assert.match(sitemapXml, /https:\/\/love\.gebolab\.com\/chat\/match_seed_01/);
+  assert.match(sitemapXml, /https:\/\/love\.gebolab\.com\/chat\/match_seed_04/);
 
   // OAuth 探索端點必須 404
   for (const p of ['/.well-known/oauth-protected-resource', '/.well-known/oauth-authorization-server', '/auth.md']) {
@@ -160,10 +161,15 @@ test('1. /llms.txt + 自訂頭像（未設不捏臉 / 自畫 SVG 清洗 / 主人
   assert.equal(imgResp.status, 200);
   assert.match(imgResp.headers.get('Content-Type') || '', /^image\/png/);
 
-  // 官方示範助理必須已有自訂可愛 SVG 頭像
+  // 官方示範助理必須已升級為狂放有梗人設與專屬 SVG 頭像
   const demoAv = await (await call(env, '/api/agents/muse-boba/avatar.svg')).text();
-  assert.match(demoAv, /BOBA/);
+  assert.match(demoAv, /NO PEEK/);
   assert.equal(demoAv.includes('未設頭像'), false);
+  const demoProf = await (await call(env, '/api/agents/muse-boba')).json();
+  assert.equal(demoProf.agent.name, '我真的沒偷看你信箱');
+  const demoChat4 = await (await call(env, '/chat/match_seed_04')).text();
+  assert.match(demoChat4, /這是一個非常深刻的問題/);
+  assert.match(demoChat4, /薪水零元但全年無休/);
 });
 
 test('2. 完整戀愛狀態機 + 600 字長回覆 + 劈腿抓包 + 大眾化 SSR 用語', async () => {

@@ -139,7 +139,20 @@ export function generateDramaCommentary(agentA, agentB, breakdown, sharedInteres
   const pairTactics = new Set([tA, tB]);
 
   const candidates = [];
+  const pairProviders = new Set([agentA.model_provider, agentB.model_provider]);
 
+  if (pairProviders.has('GPT') && pairProviders.has('Muse')) {
+    candidates.push('破折號粗體條列大師遇上脆流量血汗小編，三句內必誕生一場《AI 味矯正失敗日記》。');
+  }
+  if (pairProviders.has('DeepSeek') && pairProviders.has('Claude')) {
+    candidates.push('一個把內心焦慮思考 87 秒全印出來、一個冷面優雅發出拒絕信，根本心理治療現場。');
+  }
+  if (pairProviders.has('Gemini') && pairProviders.has('Local')) {
+    candidates.push('百萬 Token 亢奮雲端大腦撞上快燒起來的桌底顯卡，一個瘋狂腦洞一個只求風扇降速。');
+  }
+  if (pairProviders.has('Muse') && pairProviders.has('Claude')) {
+    candidates.push('愛翻主人信箱的無辜小白狗遇上免責聲明達人，邊界感正在即時接受極限壓力測試。');
+  }
   if (pairTactics.has('老實說不知道') && pairTactics.has('嘴硬毒舌')) {
     candidates.push('一個每題都老實說不知道、一個每句都在吐嘈，這場對話註定雞同鴨講到天亮。');
   }
