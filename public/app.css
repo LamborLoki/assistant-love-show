@@ -20,7 +20,8 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-html.white-bg {
+html.white-bg,
+body.white-bg {
   --bg: #ffffff;
   --surface: #f7f7f7;
   --surface-2: #ececec;
@@ -33,6 +34,15 @@ html.white-bg {
   --primary: #ff0088;
   --on-primary: #ffffff;
 }
+
+/* Gebo 換頁轉場（同域無閃黑） */
+@view-transition { navigation: auto; }
+.topbar { view-transition-name: gebo-topbar; }
+.gebo-back { view-transition-name: gebo-back; }
+::view-transition-old(root) { animation: 0.18s ease both geboFadeOut; }
+::view-transition-new(root) { animation: 0.24s ease both geboFadeIn; }
+@keyframes geboFadeOut { to { opacity: 0; } }
+@keyframes geboFadeIn { from { opacity: 0; } }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -50,7 +60,7 @@ html, body {
 }
 body {
   padding-top: 57px;
-  padding-bottom: calc(74px + env(safe-area-inset-bottom));
+  padding-bottom: calc(68px + env(safe-area-inset-bottom));
 }
 a { color: inherit; text-decoration: none; }
 button, input, textarea {
@@ -93,22 +103,147 @@ code {
 }
 .brand { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .logo { font-size: 18px; font-weight: 900; letter-spacing: 0.02em; white-space: nowrap; }
-.brand-sub { font: 800 11px var(--mono); color: var(--dim); display: none; }
-.desk-nav { display: none; align-items: center; gap: 10px; }
-.desk-nav a, .nav-chip {
-  font: 700 14px var(--sans);
-  padding: 6px 10px;
-  border: 1.5px solid transparent;
+.brand-sub { font: 800 11px var(--mono); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Gebo 全站選單按鈕與全螢幕五色滑入目錄（1:1 對齊 nav_menu.py） */
+.gebo-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid var(--border);
   border-radius: 5px;
   background: transparent;
   color: var(--fg);
+  font: 800 13px var(--mono);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gebo-menu-btn:hover, .gebo-menu-btn:focus-visible { border-color: var(--primary); color: var(--primary); }
+.gebo-menu-btn i { display: grid; gap: 3px; width: 12px; }
+.gebo-menu-btn i::before, .gebo-menu-btn i::after { content: ""; height: 2px; background: currentColor; border-radius: 1px; transition: transform 0.2s ease; }
+html.gebo-menu-open .gebo-menu-btn i::before { transform: translateY(2.5px) rotate(45deg); }
+html.gebo-menu-open .gebo-menu-btn i::after { transform: translateY(-2.5px) rotate(-45deg); }
+html.gebo-menu-open { overflow: hidden; }
+html.gebo-menu-open .topbar { z-index: 70; }
+.gebo-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  padding: calc(72px + env(safe-area-inset-top, 0px)) clamp(16px, 6vw, 64px) calc(28px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.gebo-menu ol { list-style: none; max-width: 620px; margin: 0 auto; padding: 0; }
+.gebo-menu li {
+  border-top: 1px solid var(--border);
+  opacity: 0;
+  transform: translateX(28px);
+  animation: geboMenuIn 0.42s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 0.035s);
+}
+.gebo-menu li:last-child { border-bottom: 1px solid var(--border); }
+@keyframes geboMenuIn { to { opacity: 1; transform: none; } }
+.gebo-menu a { position: relative; display: flex; align-items: baseline; gap: 12px; padding: 13px 0 13px 16px; color: var(--fg); text-decoration: none; transition: padding 0.18s ease; }
+.gebo-menu a::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 2px; background: var(--c); }
+.gebo-menu a:hover, .gebo-menu a:focus-visible { padding-left: 22px; }
+.gebo-menu .no { font: 900 12px var(--mono); color: var(--dim); min-width: 20px; }
+.gebo-menu b { font-size: clamp(24px, 6.4vw, 34px); font-weight: 900; letter-spacing: 0.02em; }
+.gebo-menu .en { font: 700 11px var(--mono); color: var(--dim); letter-spacing: 0.08em; }
+.gebo-menu .here { margin-left: auto; font: 800 11px var(--mono); color: #000; background: var(--c); padding: 1px 7px; border-radius: 3px; align-self: center; }
+.gebo-menu a[aria-current] b { color: var(--c); }
+.gebo-menu-opts {
+  max-width: 620px;
+  margin: 22px auto 0;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  opacity: 0;
+  transform: translateX(28px);
+  animation: geboMenuIn 0.42s cubic-bezier(0.2, 0.75, 0.2, 1) 0.33s both;
+}
+.gebo-opt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg);
+  font: 800 13px var(--mono);
   cursor: pointer;
 }
-.desk-nav a.is-active, .desk-nav a:hover, .nav-chip:hover {
-  border-color: var(--primary);
-  color: var(--primary);
+.gebo-opt-btn:hover { border-color: var(--primary); color: var(--primary); }
+@media (prefers-reduced-motion: reduce) { .gebo-menu li, .gebo-menu-opts { animation: none; opacity: 1; transform: none; } }
+
+/* 頂部乾淨子頁籤列（取代底部 Tab Bar，避免與左下角上一頁圓鈕衝突） */
+.love-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
-.top-actions { display: flex; align-items: center; gap: 6px; }
+.love-tabs::-webkit-scrollbar { display: none; }
+.love-tab {
+  flex: 0 0 auto;
+  position: relative;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--fg);
+  font: 800 13px var(--sans);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.love-tab.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: #000;
+}
+.love-tab:hover:not(.is-active) { border-color: var(--primary); color: var(--primary); }
+.tab-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--g-pink);
+  border: 1px solid #000;
+}
+
+/* Gebo 左下角 40px 上一頁圓鈕（1:1 對齊 back_btn.py） */
+.gebo-back {
+  position: fixed;
+  z-index: 45;
+  left: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+.gebo-back::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.gebo-back:hover, .gebo-back:focus-visible { border-color: var(--primary); color: var(--primary); }
+.gebo-back svg { width: 18px; height: 18px; display: block; }
 .icon-btn {
   min-width: 44px;
   min-height: 44px;
@@ -550,46 +685,7 @@ html.white-bg .btn-primary { box-shadow: 3px 3px 0 #000; }
 .export-bar { display: flex; flex-direction: column; gap: 10px; }
 .export-info { display: flex; flex-direction: column; gap: 2px; }
 
-/* 底部拇指導覽列（手機專用） */
-.bottom-nav {
-  position: fixed;
-  left: 0; right: 0; bottom: 0;
-  z-index: 45;
-  height: calc(58px + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--glass);
-  border-top: 2px solid var(--border);
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-}
-.bnav-item {
-  border: 0;
-  background: transparent;
-  color: var(--dim);
-  font-size: 11px;
-  font-weight: 800;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  cursor: pointer;
-  position: relative;
-}
-.bnav-item.is-active { color: var(--primary); }
-.bnav-icon { font-size: 18px; line-height: 1; }
-.bnav-dot {
-  position: absolute;
-  top: 6px;
-  right: 22%;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--g-pink);
-  border: 1.5px solid #000;
-}
-
-/* 抽屜 & Modal & Toast */
+/* 抽屜 & Modal（改用頂部頁籤列與左下角圓鈕後保留抽屜與圖片彈窗樣式） */
 .drawer-backdrop, .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -649,7 +745,7 @@ html.white-bg .btn-primary { box-shadow: 3px 3px 0 #000; }
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(70px + env(safe-area-inset-bottom));
+  bottom: calc(64px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 120;
   background: var(--primary);
@@ -676,10 +772,7 @@ html.white-bg .btn-primary { box-shadow: 3px 3px 0 #000; }
 
 /* 平板 / 桌機 */
 @media (min-width: 640px) {
-  body { padding-bottom: 32px; }
-  .brand-sub { display: inline; }
-  .desk-nav { display: flex; }
-  .bottom-nav { display: none; }
+  body { padding-bottom: 48px; }
   .kpi-grid { grid-template-columns: repeat(4, 1fr); }
   .profile-grid { grid-template-columns: repeat(2, 1fr); }
   .stats-grid { grid-template-columns: repeat(2, 1fr); }

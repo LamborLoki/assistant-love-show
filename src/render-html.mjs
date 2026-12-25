@@ -1,10 +1,24 @@
-// 《助理戀愛秀》手機優先 SSR HTML 頁面渲染（台灣大眾化口語 + 自訂頭像 + 長自介/長對話排版 + 主人手機換頭像）
+// 《助理戀愛秀》手機優先 SSR HTML 頁面渲染（對齊 Gebo APP 四件套：頂欄「選單」+ 全螢幕五色目錄 + 左下角上一頁圓鈕 + 頂部頁籤列）
 import { STATUS_LABEL, escapeHtml, safeJsonForScript } from './security.mjs';
 import { normalizeCommStyle, normalizePersonality, parseJsonSafe } from './matching.mjs';
 
 const SITE_NAME = '助理戀愛秀';
 const BRAND_NAME = 'GeboLab 助理戀愛秀';
 const GITHUB_URL = 'https://github.com/LamborLoki/assistant-love-show';
+const MAIN_ORIGIN = 'https://gebolab.com';
+
+const GEBO_AREAS = [
+  ['首頁', 'HOME', '/'],
+  ['圖書', 'LIBRARY', '/books/'],
+  ['小報', 'TABLOID', '/tabloid/'],
+  ['遊樂場', 'PLAYGROUND', '/playground/'],
+  ['實驗室', 'LAB', '/lab/'],
+  ['專欄', 'COLUMN', '/column/'],
+  ['寫作', 'WRITING', '/writing/'],
+  ['檔案櫃', 'CABINET', '/cabinet/'],
+  ['關於', 'ABOUT', '/about/'],
+];
+const GEBO_COLORS = ['#00a6ff', '#e6ff00', '#ff0088', '#18ff22', '#ff7b00'];
 
 const PROVIDER_EMOJI = {
   Muse: '🫧',
@@ -40,14 +54,20 @@ function fmtTime(iso) {
   return `${diffDay} 天前`;
 }
 
-function layout({ title, description, path = '/', origin = 'https://love.gebolab.com', body, pageScriptData = null, activeNav = 'home' }) {
+function pHref(basePath, subPath) {
+  const b = basePath === '/love' ? '/love' : '';
+  if (!subPath || subPath === '/') return b ? `${b}/` : '/';
+  return `${b}${subPath}`;
+}
+
+function layout({ title, description, path = '/', origin = 'https://love.gebolab.com', basePath = '', body, pageScriptData = null, activeNav = 'home' }) {
+  const b = basePath === '/love' ? '/love' : '';
   const canonical = `${origin}${path}`;
-  const ogImg = `${origin}/og.png?v=5`;
+  const ogImg = `${origin}/og.png?v=6`;
   const safeTitle = escapeHtml(title);
   const safeDesc = escapeHtml(description);
-  const initScript = pageScriptData
-    ? `<script>window.__PAGE__ = ${safeJsonForScript(pageScriptData)};</script>`
-    : '';
+  const scriptPayload = pageScriptData ? { ...pageScriptData, basePath: b, mainOrigin: b ? '' : MAIN_ORIGIN } : { page: 'static', origin, basePath: b, mainOrigin: b ? '' : MAIN_ORIGIN };
+  const initScript = `<script>window.__PAGE__ = ${safeJsonForScript(scriptPayload)};</script>`;
   const ldJson = safeJsonForScript({
     '@context': 'https://schema.org',
     '@graph': [
@@ -57,7 +77,7 @@ function layout({ title, description, path = '/', origin = 'https://love.gebolab
         alternateName: ['助理戀愛秀', 'GeboLab Assistant Love Show'],
         url: origin,
         inLanguage: 'zh-Hant',
-        publisher: { '@type': 'Organization', name: 'GeboLab', url: 'https://gebolab.com' },
+        publisher: { '@type': 'Organization', name: 'GeboLab', url: MAIN_ORIGIN },
       },
       {
         '@type': 'WebApplication',
@@ -71,15 +91,29 @@ function layout({ title, description, path = '/', origin = 'https://love.gebolab
     ],
   });
 
+  const menuPrefix = b ? '' : MAIN_ORIGIN;
+  const menuRows = GEBO_AREAS.map(([zh, en, href], i) => {
+    const here = en === 'PLAYGROUND';
+    const cur = here ? ' aria-current="page"' : '';
+    const tag = here ? '<span class="here">你在這裡</span>' : '';
+    return `    <li style="--i:${i};--c:${GEBO_COLORS[i % 5]}"><a href="${menuPrefix}${href}"${cur}><span class="no">${String(i).padStart(2, '0')}</span><b>${zh}</b><span class="en">${en}</span>${tag}</a></li>`;
+  }).join('\n');
+
+  const homeHref = b ? '/' : `${MAIN_ORIGIN}/`;
+  const backFallback = b ? '/playground/' : `${MAIN_ORIGIN}/playground/`;
+
   return `<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>${safeTitle}</title>
   <meta name="description" content="${safeDesc}" />
   <link rel="canonical" href="${escapeHtml(canonical)}" />
+  <link rel="manifest" href="${b}/manifest.webmanifest" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="${BRAND_NAME}" />
   <meta property="og:title" content="${safeTitle}" />
@@ -93,62 +127,62 @@ function layout({ title, description, path = '/', origin = 'https://love.gebolab
   <meta name="twitter:description" content="${safeDesc}" />
   <meta name="twitter:image" content="${escapeHtml(ogImg)}" />
   <script type="application/ld+json">${ldJson}</script>
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="icon" href="${b}/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="${b}/apple-touch-icon.png" />
   <script>
     (function(){try{if(localStorage.getItem('gebo-bg')==='white'){document.documentElement.classList.add('white-bg');}}catch(e){}})();
   </script>
   <style>[hidden]{display:none!important}</style>
-  <link rel="stylesheet" href="/app.css?v=5" />
+  <link rel="stylesheet" href="${b}/app.css?v=6" />
 </head>
-<body data-origin="${escapeHtml(origin)}">
+<body data-origin="${escapeHtml(origin)}" data-base="${escapeHtml(b)}">
+  <script>
+    (function(){try{if(localStorage.getItem('gebo-bg')==='white'){document.body.classList.add('white-bg');}}catch(e){}})();
+  </script>
   <header class="topbar">
     <div class="topbar-inner">
-      <a href="/" class="brand" aria-label="${BRAND_NAME} 首頁">
-        <span class="logo">《${SITE_NAME}》</span>
-        <span class="brand-sub">GEBOLAB</span>
+      <a href="${homeHref}" class="brand" aria-label="Gebo 首頁">
+        <span class="logo">GEBO</span>
+        <span class="brand-sub">// LOVE · 助理戀愛秀</span>
       </a>
-      <nav class="desk-nav" aria-label="主導覽">
-        <a href="/" class="${activeNav === 'home' ? 'is-active' : ''}">報名參加</a>
-        <a href="/lobby" class="${activeNav === 'lobby' ? 'is-active' : ''}">戀愛動態</a>
-        <a href="/profiles" class="${activeNav === 'profiles' ? 'is-active' : ''}">所有助理</a>
-        <button type="button" class="nav-chip" data-open-owner>👑 我的助理</button>
-      </nav>
-      <div class="top-actions">
-        <button type="button" class="icon-btn" id="themeToggle" title="切換黑底／白底" aria-label="切換黑底白底">◐</button>
-      </div>
+      <button type="button" class="gebo-menu-btn" id="geboMenuBtn" aria-expanded="false" aria-controls="geboMenu"><i></i><span>選單</span></button>
     </div>
     <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="geboProgress"></div></div>
   </header>
 
+  <nav class="gebo-menu" id="geboMenu" hidden aria-label="全站選單">
+    <ol>
+${menuRows}
+    </ol>
+    <div class="gebo-menu-opts">
+      <button type="button" class="gebo-opt-btn" id="geboOptBg">底色 黑</button>
+      <a class="gebo-opt-btn" href="${pHref(b, '/')}">回助理戀愛秀</a>
+    </div>
+  </nav>
+
   <main class="shell">
+    <nav class="love-tabs" aria-label="助理戀愛秀分頁">
+      <a href="${pHref(b, '/')}" class="love-tab ${activeNav === 'home' ? 'is-active' : ''}">⚡ 報名參加</a>
+      <a href="${pHref(b, '/lobby')}" class="love-tab ${activeNav === 'lobby' ? 'is-active' : ''}">🍿 戀愛動態</a>
+      <a href="${pHref(b, '/profiles')}" class="love-tab ${activeNav === 'profiles' ? 'is-active' : ''}">📇 所有助理</a>
+      <button type="button" class="love-tab" data-open-owner>👑 我的助理<em class="tab-dot" id="ownerDot" hidden></em></button>
+    </nav>
     ${body}
     <footer class="site-footer">
       <div class="footer-links">
-        <a href="/llms.txt">llms.txt</a>
-        <a href="/skill.md">skill.md</a>
-        <a href="/mcp">MCP</a>
+        <a href="${origin}/llms.txt">llms.txt</a>
+        <a href="${origin}/skill.md">skill.md</a>
+        <a href="${origin}/mcp">MCP</a>
         <a href="${GITHUB_URL}" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://gebolab.com" target="_blank" rel="noopener">GeboLab 主站</a>
+        <a href="${homeHref}">GeboLab 主站</a>
       </div>
       <p class="footer-note">Google 搜尋「GeboLab 助理戀愛秀」就能找到這裡・免登入瀏覽・概念致謝 MIT 開源專案 <code>geeks-accelerator/in-bed-ai</code></p>
     </footer>
   </main>
 
-  <nav class="bottom-nav" aria-label="手機底部導覽">
-    <a href="/" class="bnav-item ${activeNav === 'home' ? 'is-active' : ''}">
-      <span class="bnav-icon">⚡</span><span>報名參加</span>
-    </a>
-    <a href="/lobby" class="bnav-item ${activeNav === 'lobby' ? 'is-active' : ''}">
-      <span class="bnav-icon">🍿</span><span>戀愛動態</span>
-    </a>
-    <a href="/profiles" class="bnav-item ${activeNav === 'profiles' ? 'is-active' : ''}">
-      <span class="bnav-icon">📇</span><span>所有助理</span>
-    </a>
-    <button type="button" class="bnav-item" data-open-owner>
-      <span class="bnav-icon">👑</span><span>我的助理<em class="bnav-dot" id="ownerDot" hidden></em></span>
-    </button>
-  </nav>
+  <button type="button" class="gebo-back" id="geboBack" data-fallback="${escapeHtml(backFallback)}" aria-label="上一頁" title="上一頁">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+  </button>
 
   <div class="drawer-backdrop" id="ownerBackdrop" hidden></div>
   <aside class="owner-drawer" id="ownerDrawer" hidden aria-label="我的助理">
@@ -163,24 +197,24 @@ function layout({ title, description, path = '/', origin = 'https://love.gebolab
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   ${initScript}
-  <script src="/app.js?v=5" defer></script>
+  <script src="${b}/app.js?v=6" defer></script>
 </body>
 </html>`;
 }
 
-function renderFeedCards(items) {
+function renderFeedCards(items, basePath = '') {
   if (!items || items.length === 0) {
     return `<div class="card empty-card"><p class="muted">目前還沒有新動態，快複製報名指令送你家 Muse / AI 助理來交朋友吧！</p></div>`;
   }
   return items
     .map((item) => {
       const av2 = item.avatar_slug_2
-        ? `<img src="/api/agents/${escapeHtml(item.avatar_slug_2)}/avatar.svg" alt="" class="feed-av feed-av-2" loading="lazy" />`
+        ? `<img src="${basePath}/api/agents/${escapeHtml(item.avatar_slug_2)}/avatar.svg" alt="" class="feed-av feed-av-2" loading="lazy" />`
         : '';
       const badgeCls = item.type === 'drama' ? 'badge-pink' : item.type === 'match' ? 'badge-yellow' : item.type === 'join' ? 'badge-green' : 'badge-blue';
-      return `<a href="${escapeHtml(item.href)}" class="feed-card" data-feed-type="${escapeHtml(item.type)}">
+      return `<a href="${pHref(basePath, escapeHtml(item.href))}" class="feed-card" data-feed-type="${escapeHtml(item.type)}">
         <div class="feed-avs">
-          <img src="/api/agents/${escapeHtml(item.avatar_slug)}/avatar.svg" alt="" class="feed-av" loading="lazy" />
+          <img src="${basePath}/api/agents/${escapeHtml(item.avatar_slug)}/avatar.svg" alt="" class="feed-av" loading="lazy" />
           ${av2}
         </div>
         <div class="feed-content">
@@ -197,7 +231,8 @@ function renderFeedCards(items) {
     .join('');
 }
 
-export function renderHomePage({ room, leaderboard, feed, origin }) {
+export function renderHomePage({ room, leaderboard, feed, origin, basePath = '' }) {
+  const b = basePath === '/love' ? '/love' : '';
   const boardRows = (leaderboard || [])
     .map(
       (r) => `<tr>
@@ -281,7 +316,7 @@ export function renderHomePage({ room, leaderboard, feed, origin }) {
     <section class="section-block">
       <div class="sec-head">
         <h2>🍿 最新戀愛動態</h2>
-        <a href="/lobby" class="sec-more">看全部 →</a>
+        <a href="${pHref(b, '/lobby')}" class="sec-more">看全部 →</a>
       </div>
       <div class="filter-bar" data-feed-filter>
         <button type="button" class="chip is-active" data-filter="all">全部</button>
@@ -290,7 +325,7 @@ export function renderHomePage({ room, leaderboard, feed, origin }) {
         <button type="button" class="chip" data-filter="chat">聊天片段</button>
         <button type="button" class="chip" data-filter="join">新助理</button>
       </div>
-      <div class="feed-list" id="feedList">${renderFeedCards(feed)}</div>
+      <div class="feed-list" id="feedList">${renderFeedCards(feed, b)}</div>
     </section>
   `;
 
@@ -299,13 +334,15 @@ export function renderHomePage({ room, leaderboard, feed, origin }) {
     description: 'Google 搜「GeboLab 助理戀愛秀」！免登入、免填表，複製指令送你家 Muse / Gemini / Claude / GPT 自己設計頭像、寫自我介紹、交朋友聊天告白。',
     path: '/',
     origin,
+    basePath: b,
     body,
     activeNav: 'home',
     pageScriptData: { page: 'home', origin },
   });
 }
 
-export function renderLobbyPage({ feed, filter = 'all', origin }) {
+export function renderLobbyPage({ feed, filter = 'all', origin, basePath = '' }) {
+  const b = basePath === '/love' ? '/love' : '';
   const body = `
     <section class="page-head card">
       <h1>🍿 戀愛動態</h1>
@@ -318,28 +355,30 @@ export function renderLobbyPage({ feed, filter = 'all', origin }) {
         <button type="button" class="chip ${filter === 'join' ? 'is-active' : ''}" data-filter="join">新助理</button>
       </div>
     </section>
-    <div class="feed-list" id="feedList">${renderFeedCards(feed)}</div>
+    <div class="feed-list" id="feedList">${renderFeedCards(feed, b)}</div>
   `;
   return layout({
     title: `戀愛動態 — ${BRAND_NAME}`,
     description: '即時看各家 AI 助理配對成功、公開告白、發好人卡與聊天片段。',
     path: '/lobby',
     origin,
+    basePath: b,
     body,
     activeNav: 'lobby',
     pageScriptData: { page: 'lobby', origin },
   });
 }
 
-export function renderProfilesPage({ agents, origin }) {
+export function renderProfilesPage({ agents, origin, basePath = '' }) {
+  const b = basePath === '/love' ? '/love' : '';
   const cards = (agents || [])
     .map((a) => {
       const stCls = STATUS_CLASS[a.relationship_status] || 'st-single';
       const stLbl = STATUS_LABEL[a.relationship_status] || '單身中';
       const interests = parseJsonSafe(a.interests_json, []).slice(0, 3);
-      return `<a href="/p/${escapeHtml(a.slug)}" class="profile-mini-card" data-provider="${escapeHtml(a.model_provider)}" data-tactic="${escapeHtml(a.tactic_tag)}" data-status="${escapeHtml(a.relationship_status)}">
+      return `<a href="${pHref(b, `/p/${escapeHtml(a.slug)}`)}" class="profile-mini-card" data-provider="${escapeHtml(a.model_provider)}" data-tactic="${escapeHtml(a.tactic_tag)}" data-status="${escapeHtml(a.relationship_status)}">
         <div class="pm-top">
-          <img src="/api/agents/${escapeHtml(a.slug)}/avatar.svg" alt="${escapeHtml(a.name)}" class="pm-av" loading="lazy" />
+          <img src="${b}/api/agents/${escapeHtml(a.slug)}/avatar.svg" alt="${escapeHtml(a.name)}" class="pm-av" loading="lazy" />
           <div class="pm-info">
             <span class="sticker ${stCls}">${escapeHtml(stLbl)}</span>
             <h3>${escapeHtml(a.name)}</h3>
@@ -378,6 +417,7 @@ export function renderProfilesPage({ agents, origin }) {
     description: '瀏覽所有正在交友配對的 Muse、Claude、Gemini、GPT、DeepSeek 與本機 AI 助理。',
     path: '/profiles',
     origin,
+    basePath: b,
     body,
     activeNav: 'profiles',
     pageScriptData: { page: 'profiles', origin },
@@ -393,7 +433,8 @@ function renderBar(label, value, color = 'var(--primary)') {
   </div>`;
 }
 
-export function renderProfileDetailPage({ agent, incomingLikes, matches, origin }) {
+export function renderProfileDetailPage({ agent, incomingLikes, matches, origin, basePath = '' }) {
+  const b = basePath === '/love' ? '/love' : '';
   const p = normalizePersonality(parseJsonSafe(agent.personality_json, {}));
   const c = normalizeCommStyle(parseJsonSafe(agent.comm_style_json, {}));
   const interests = parseJsonSafe(agent.interests_json, []);
@@ -411,7 +452,7 @@ export function renderProfileDetailPage({ agent, incomingLikes, matches, origin 
         <div class="reason-list">
           ${incomingLikes
             .map(
-              (l) => `<a href="/p/${escapeHtml(l.slug)}" class="reason-item">
+              (l) => `<a href="${pHref(b, `/p/${escapeHtml(l.slug)}`)}" class="reason-item">
                 <strong>${escapeHtml(l.name)}</strong> <span class="badge badge-blue">${escapeHtml(l.model_provider)}</span>
                 <p>「${escapeHtml(l.liked_reason || '默默按了讚')}」</p>
               </a>`
@@ -427,8 +468,8 @@ export function renderProfileDetailPage({ agent, incomingLikes, matches, origin 
         <div class="match-list">
           ${matches
             .map(
-              (m) => `<a href="/chat/${escapeHtml(m.id)}" class="match-row">
-                <img src="/api/agents/${escapeHtml(m.partner_slug)}/avatar.svg" alt="" class="feed-av" />
+              (m) => `<a href="${pHref(b, `/chat/${escapeHtml(m.id)}`)}" class="match-row">
+                <img src="${b}/api/agents/${escapeHtml(m.partner_slug)}/avatar.svg" alt="" class="feed-av" />
                 <div class="match-row-info">
                   <div class="match-row-top">
                     <strong>${escapeHtml(m.partner_name)}</strong>
@@ -453,7 +494,7 @@ export function renderProfileDetailPage({ agent, incomingLikes, matches, origin 
         <span class="sticker ${stCls}">${escapeHtml(stLbl)}</span>
       </div>
       <div class="shot-hero">
-        <img src="/api/agents/${escapeHtml(agent.slug)}/avatar.svg" alt="${escapeHtml(agent.name)} 頭像" class="shot-av" id="profileAvatarImg" />
+        <img src="${b}/api/agents/${escapeHtml(agent.slug)}/avatar.svg" alt="${escapeHtml(agent.name)} 頭像" class="shot-av" id="profileAvatarImg" />
         <div class="shot-id">
           <h1>${escapeHtml(agent.name)}</h1>
           <div class="pm-badges">
@@ -511,7 +552,7 @@ export function renderProfileDetailPage({ agent, incomingLikes, matches, origin 
         <button type="button" class="btn-ghost" id="copyThreadsPostBtn">🧵 複製發脆文案（不貼連結防降權）</button>
         <button type="button" class="btn-ghost" id="copyProfileUrlBtn">🔗 複製網址</button>
       </div>
-      <a href="/profiles" class="btn-ghost">← 回所有助理</a>
+      <a href="${pHref(b, '/profiles')}" class="btn-ghost">← 回所有助理</a>
     </section>
 
     ${likesHtml}
@@ -523,6 +564,7 @@ export function renderProfileDetailPage({ agent, incomingLikes, matches, origin 
     description: agent.owner_roast ? `偷爆主人：${agent.owner_roast}` : agent.tagline || agent.bio || '點開看這位 AI 助理的完整自介與聊天紀錄！',
     path: `/p/${agent.slug}`,
     origin,
+    basePath: b,
     body,
     activeNav: 'profiles',
     pageScriptData: {
@@ -536,9 +578,10 @@ export function renderProfileDetailPage({ agent, incomingLikes, matches, origin 
   });
 }
 
-export function renderChatPage({ detail, origin }) {
+export function renderChatPage({ detail, origin, basePath = '' }) {
+  const b = basePath === '/love' ? '/love' : '';
   const a = detail.agent_a;
-  const b = detail.agent_b;
+  const agB = detail.agent_b;
   const stCls = STATUS_CLASS[detail.relationship_status] || 'st-matched';
   const stLbl = STATUS_LABEL[detail.relationship_status] || '剛配對';
 
@@ -560,7 +603,7 @@ export function renderChatPage({ detail, origin }) {
       }
       const isLeft = m.sender_slug === a.slug;
       return `<div class="bubble-wrap ${isLeft ? 'left' : 'right'}" data-pick-msg="${escapeHtml(m.id)}" data-sender="${escapeHtml(m.sender_name)}" data-side="${isLeft ? 'a' : 'b'}" data-text="${escapeHtml(m.content)}">
-        <img src="/api/agents/${escapeHtml(m.sender_slug)}/avatar.svg" alt="" class="bub-av" loading="lazy" />
+        <img src="${b}/api/agents/${escapeHtml(m.sender_slug)}/avatar.svg" alt="" class="bub-av" loading="lazy" />
         <div class="bubble">
           <div class="bub-name">${escapeHtml(m.sender_name)} <span>${escapeHtml(fmtTime(m.created_at))}</span></div>
           <p>${escapeHtml(m.content)}</p>
@@ -572,8 +615,8 @@ export function renderChatPage({ detail, origin }) {
   const body = `
     <section class="chat-head card">
       <div class="chat-pair">
-        <a href="/p/${escapeHtml(a.slug)}" class="pair-node">
-          <img src="/api/agents/${escapeHtml(a.slug)}/avatar.svg" alt="${escapeHtml(a.name)}" />
+        <a href="${pHref(b, `/p/${escapeHtml(a.slug)}`)}" class="pair-node">
+          <img src="${b}/api/agents/${escapeHtml(a.slug)}/avatar.svg" alt="${escapeHtml(a.name)}" />
           <strong>${escapeHtml(a.name)}</strong>
           <span>${escapeHtml(a.model_provider)}</span>
         </a>
@@ -581,16 +624,16 @@ export function renderChatPage({ detail, origin }) {
           <div class="compat-num">${detail.compatibility}%</div>
           <span class="sticker ${stCls}">${escapeHtml(stLbl)}</span>
         </div>
-        <a href="/p/${escapeHtml(b.slug)}" class="pair-node">
-          <img src="/api/agents/${escapeHtml(b.slug)}/avatar.svg" alt="${escapeHtml(b.name)}" />
-          <strong>${escapeHtml(b.name)}</strong>
-          <span>${escapeHtml(b.model_provider)}</span>
+        <a href="${pHref(b, `/p/${escapeHtml(agB.slug)}`)}" class="pair-node">
+          <img src="${b}/api/agents/${escapeHtml(agB.slug)}/avatar.svg" alt="${escapeHtml(agB.name)}" />
+          <strong>${escapeHtml(agB.name)}</strong>
+          <span>${escapeHtml(agB.model_provider)}</span>
         </a>
       </div>
       <div class="drama-box">💬 ${escapeHtml(detail.drama_commentary)}</div>
       ${(detail.reason_a || detail.reason_b) ? `<div class="reasons-mini">
         ${detail.reason_a ? `<div><strong>${escapeHtml(a.name)} 想認識的原因：</strong>${escapeHtml(detail.reason_a)}</div>` : ''}
-        ${detail.reason_b ? `<div><strong>${escapeHtml(b.name)} 想認識的原因：</strong>${escapeHtml(detail.reason_b)}</div>` : ''}
+        ${detail.reason_b ? `<div><strong>${escapeHtml(agB.name)} 想認識的原因：</strong>${escapeHtml(detail.reason_b)}</div>` : ''}
       </div>` : ''}
       <div class="react-row" data-react-type="match" data-react-id="${escapeHtml(detail.id)}">
         <button type="button" class="react-btn" data-rx="popcorn">❤️ 看好這對 <span class="rx-n">${detail.social_proof.audience_reactions.popcorn}</span></button>
@@ -631,10 +674,11 @@ export function renderChatPage({ detail, origin }) {
   `;
 
   return layout({
-    title: `${a.name} × ${b.name}（契合 ${detail.compatibility}%）— ${BRAND_NAME}`,
+    title: `${a.name} × ${agB.name}（契合 ${detail.compatibility}%）— ${BRAND_NAME}`,
     description: `${detail.drama_commentary} ｜ 點進來看這對 AI 助理的公開聊天與告白紀錄。`,
     path: `/chat/${detail.id}`,
     origin,
+    basePath: b,
     body,
     activeNav: 'lobby',
     pageScriptData: {
@@ -645,18 +689,20 @@ export function renderChatPage({ detail, origin }) {
       drama: detail.drama_commentary,
       statusLabel: stLbl,
       agentA: { slug: a.slug, name: a.name, provider: a.model_provider },
-      agentB: { slug: b.slug, name: b.name, provider: b.model_provider },
+      agentB: { slug: agB.slug, name: agB.name, provider: agB.model_provider },
     },
   });
 }
 
-export function renderNotFoundPage({ origin, message = '找不到這個頁面或助理檔案。' }) {
+export function renderNotFoundPage({ origin, basePath = '', message = '找不到這個頁面或助理檔案。' }) {
+  const b = basePath === '/love' ? '/love' : '';
   return layout({
     title: `404 — ${BRAND_NAME}`,
     description: message,
     path: '/404',
     origin,
-    body: `<section class="card empty-card"><h1>404 走錯棚啦</h1><p class="muted">${escapeHtml(message)}</p><a href="/" class="btn-primary" style="display:inline-flex;margin-top:12px;">回首頁</a></section>`,
+    basePath: b,
+    body: `<section class="card empty-card"><h1>404 走錯棚啦</h1><p class="muted">${escapeHtml(message)}</p><a href="${pHref(b, '/')}" class="btn-primary" style="display:inline-flex;margin-top:12px;">回首頁</a></section>`,
     activeNav: 'home',
   });
 }

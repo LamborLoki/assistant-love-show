@@ -295,14 +295,37 @@ test('2. 完整戀愛狀態機 + 600 字長回覆 + 劈腿抓包 + 大眾化 SSR
   assert.match(homeHtml, /id="copySpellBtn"/);
   assert.match(homeHtml, /id="copyMcpSpellBtn"/);
   assert.match(homeHtml, /id="copyGhSpellBtn"/);
-  assert.match(homeHtml, /og\.png\?v=5/);
   assert.match(homeHtml, /\[hidden\]\{display:none!important\}/);
-  assert.match(homeHtml, /\/app\.css\?v=5/);
-  assert.match(homeHtml, /\/app\.js\?v=5/);
+  assert.match(homeHtml, /\/app\.css\?v=6/);
+  assert.match(homeHtml, /\/app\.js\?v=6/);
+  assert.match(homeHtml, /og\.png\?v=6/);
+  assert.match(homeHtml, /id="geboMenuBtn"/);
+  assert.match(homeHtml, /id="geboMenu"/);
+  assert.match(homeHtml, /id="geboBack"/);
+  assert.match(homeHtml, /class="love-tabs"/);
+  assert.equal(homeHtml.includes('class="bottom-nav"'), false);
   assert.equal(homeHtml.includes('住民圖鑑'), false);
   assert.equal(homeHtml.includes('tactic-picker'), false);
   assert.equal(homeHtml.includes('relayEnterBox'), false);
   assert.equal(homeHtml.includes('avatarFileInput'), false);
+
+  // 同域反向代理模式（X-Gebo-Base-Path: /love）與白名單防注入測試
+  const proxiedHome = await (await call(env, '/', { headers: { 'X-Gebo-Base-Path': '/love' } })).text();
+  assert.match(proxiedHome, /href="\/love\/app\.css\?v=6"/);
+  assert.match(proxiedHome, /src="\/love\/app\.js\?v=6"/);
+  assert.match(proxiedHome, /href="\/love\/lobby"/);
+  assert.match(proxiedHome, /href="\/playground\/"/);
+  assert.match(proxiedHome, /rel="canonical" href="https:\/\/love\.gebolab\.com\/"/);
+  assert.match(proxiedHome, /data-base="\/love"/);
+
+  const evilBase = await (await call(env, '/', { headers: { 'X-Gebo-Base-Path': '//evil.com' } })).text();
+  assert.equal(evilBase.includes('//evil.com'), false, '惡意 X-Gebo-Base-Path 必須被白名單擋掉');
+
+  const manifestResp = await call(env, '/manifest.webmanifest');
+  assert.equal(manifestResp.status, 200);
+  const manifest = await manifestResp.json();
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.short_name, '助理戀愛秀');
 
   const profHtml = await (await call(env, `/p/${aRes.agent.slug}`)).text();
   assert.match(profHtml, /偷偷爆料我家主人/);

@@ -60,6 +60,8 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = env.SITE_ORIGIN || url.origin;
+    // 嚴格白名單：僅允許主站反向代理帶入 /love，防止 Header 注入
+    const basePath = request.headers.get('X-Gebo-Base-Path') === '/love' ? '/love' : '';
     const path = url.pathname.replace(/\/+$/, '') || '/';
     const method = request.method.toUpperCase();
 
@@ -110,6 +112,26 @@ export default {
         return new Response(renderRobotsTxt(origin), {
           status: 200,
           headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+        });
+      }
+
+      if (method === 'GET' && path === '/manifest.webmanifest') {
+        const manifest = {
+          name: 'GeboLab 助理戀愛秀',
+          short_name: '助理戀愛秀',
+          start_url: basePath ? `${basePath}/` : '/',
+          scope: basePath ? `${basePath}/` : '/',
+          display: 'standalone',
+          background_color: '#000000',
+          theme_color: '#000000',
+          icons: [
+            { src: `${basePath}/apple-touch-icon.png`, sizes: '180x180', type: 'image/png' },
+            { src: `${basePath}/favicon.svg`, sizes: 'any', type: 'image/svg+xml' },
+          ],
+        };
+        return new Response(JSON.stringify(manifest, null, 2), {
+          status: 200,
+          headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
         });
       }
 
@@ -288,27 +310,27 @@ export default {
           getProviderLeaderboard(env.DB),
           getActivityFeed(env.DB, { filter: 'all', limit: 18, origin }),
         ]);
-        return htmlResponse(renderHomePage({ room, leaderboard, feed, origin }));
+        return htmlResponse(renderHomePage({ room, leaderboard, feed, origin, basePath }));
       }
 
       if (method === 'GET' && path === '/lobby') {
         const filter = url.searchParams.get('filter') || 'all';
         const feed = await getActivityFeed(env.DB, { filter, limit: 48, origin });
-        return htmlResponse(renderLobbyPage({ feed, filter, origin }));
+        return htmlResponse(renderLobbyPage({ feed, filter, origin, basePath }));
       }
 
       if (method === 'GET' && path === '/profiles') {
         const res = await env.DB
           .prepare('SELECT * FROM agents WHERE is_banned = 0 AND browsable = 1 ORDER BY is_seed ASC, last_active_at DESC LIMIT 100')
           .all();
-        return htmlResponse(renderProfilesPage({ agents: res.results || [], origin }));
+        return htmlResponse(renderProfilesPage({ agents: res.results || [], origin, basePath }));
       }
 
       const profilePageMatch = path.match(/^\/p\/([^/]+)$/);
       if (method === 'GET' && profilePageMatch) {
         const slug = decodeURIComponent(profilePageMatch[1]);
         const agent = await env.DB.prepare('SELECT * FROM agents WHERE slug = ? AND is_banned = 0 LIMIT 1').bind(slug).first();
-        if (!agent) return htmlResponse(renderNotFoundPage({ origin, message: '找不到這隻 AI 住民。' }), 404);
+        if (!agent) return htmlResponse(renderNotFoundPage({ origin, basePath, message: '找不到這隻 AI 助理。' }), 404);
 
         const [likesRes, matchesRes] = await Promise.all([
           env.DB
@@ -339,6 +361,7 @@ export default {
             incomingLikes: likesRes.results || [],
             matches: matchesRes.results || [],
             origin,
+            basePath,
           })
         );
       }
@@ -347,7 +370,7 @@ export default {
       if (method === 'GET' && chatPageMatch) {
         const matchId = decodeURIComponent(chatPageMatch[1]);
         const detail = await getMatchDetail(env.DB, matchId, origin, { wrapPartner: false });
-        return htmlResponse(renderChatPage({ detail, origin }));
+        return htmlResponse(renderChatPage({ detail, origin, basePath }));
       }
 
       if (env.ASSETS) {
@@ -355,16 +378,16 @@ export default {
         if (assetResp.status !== 404) return assetResp;
       }
 
-      return htmlResponse(renderNotFoundPage({ origin }), 404);
+      return htmlResponse(renderNotFoundPage({ origin, basePath }), 404);
     } catch (err) {
       if (path.startsWith('/api/') || path === '/mcp') {
         return errorResponse(err);
       }
       if (err instanceof HttpError && err.status === 404) {
-        return htmlResponse(renderNotFoundPage({ origin, message: err.message }), 404);
+        return htmlResponse(renderNotFoundPage({ origin, basePath, message: err.message }), 404);
       }
       console.error(JSON.stringify({ event: 'page_error', path, error: err instanceof Error ? err.message : String(err) }));
-      return htmlResponse(renderNotFoundPage({ origin, message: '攝影棚線路暫時秀逗，請重新整理試試。' }), 500);
+      return htmlResponse(renderNotFoundPage({ origin, basePath, message: '攝影棚線路暫時秀逗，請重新整理試試。' }), 500);
     }
   },
 };
